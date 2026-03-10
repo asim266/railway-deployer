@@ -1,0 +1,29 @@
+{
+  "name": "railway-deployer",
+  "version": "1.0.0",
+  "description": "Expert Railway deployment guidance covering GraphQL API, CLI workflows, service management, databases, networking, volumes, and production best practices.",
+  "author": {
+    "name": "asim266"
+  },
+  "repository": "https://github.com/asim266/railway-deployer",
+  "homepage": "https://github.com/asim266/railway-deployer",
+  "license": "MIT",
+  "keywords": [
+    "railway",
+    "deploy",
+    "deployment",
+    "graphql",
+    "api",
+    "hosting",
+    "cloud",
+    "docker",
+    "postgresql",
+    "redis",
+    "services",
+    "volumes",
+    "networking",
+    "ci-cd",
+    "paas"
+  ],
+  "skills": ["./skills/railway"]
+}
