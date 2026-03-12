@@ -20,6 +20,7 @@ Or via API:
 ```graphql
 mutation {
   customDomainCreate(input: {
+    projectId: "project-id"
     environmentId: "env-id"
     serviceId: "service-id"
     domain: "api.example.com"
@@ -27,7 +28,9 @@ mutation {
   }) {
     id
     domain
-    status { dnsRecords { type hostlabel value } }
+    status {
+      dnsRecords { hostlabel requiredValue recordType }
+    }
   }
 }
 ```
@@ -85,6 +88,7 @@ REDIS_URL=redis://redis.railway.internal:6379
 - Zero internet roundtrip — traffic stays within Railway's network
 - No SSL needed for internal connections
 - Service names are based on the service name in Railway (lowercase, hyphens)
+- **IPv6 note:** Environments created before October 16, 2025 resolve `.railway.internal` to IPv6 only. Newer environments resolve to both IPv4 and IPv6. If your client fails to connect over private networking, ensure it supports IPv6 or use a newer environment
 
 **Best practice:** Always use private networking for service-to-service and service-to-database connections. Only use public domains for external-facing services.
 

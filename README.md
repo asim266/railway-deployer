@@ -19,8 +19,8 @@ This skill helps Claude Code users deploy and manage applications on Railway. It
 
 Add this plugin to your Claude Code configuration:
 
-```bash
-claude plugin add asim266/railway-deployer
+```
+/plugin install asim266/railway-deployer
 ```
 
 Or clone and add locally:

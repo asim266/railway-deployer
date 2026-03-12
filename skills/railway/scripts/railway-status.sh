@@ -4,7 +4,7 @@
 # Usage:
 #   ./railway-status.sh
 #
-# Requires: RAILWAY_API_TOKEN environment variable
+# Optional: RAILWAY_API_TOKEN environment variable (falls back to Railway CLI if not set)
 
 set -euo pipefail
 
@@ -36,13 +36,15 @@ if [[ -z "${RAILWAY_API_TOKEN:-}" ]]; then
   exit 1
 fi
 
-# GraphQL helper
+# GraphQL helper — uses python3 to safely build JSON body
 gql() {
   local query="$1"
+  local body
+  body=$(python3 -c "import json,sys; print(json.dumps({'query': sys.argv[1]}))" "$query")
   curl -s -X POST "$API_URL" \
     -H "Authorization: Bearer $RAILWAY_API_TOKEN" \
     -H "Content-Type: application/json" \
-    -d "{\"query\": \"$query\"}"
+    -d "$body"
 }
 
 # Check authentication
@@ -66,14 +68,6 @@ else:
         n = e['node']
         print(f\"  - {n['name']} (ID: {n['id'][:12]}... updated: {n.get('updatedAt', 'N/A')[:10]})\")
 " 2>/dev/null || echo "  Failed to parse projects."
-
-# Rate limit info
-header "Rate Limit"
-RATE_RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" -D - -X POST "$API_URL" \
-  -H "Authorization: Bearer $RAILWAY_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"query":"query { me { name } }"}' 2>/dev/null | grep -i "x-ratelimit" || echo "  Rate limit headers not available")
-echo "$RATE_RESPONSE"
 
 echo ""
 info "Use 'railway status' (CLI) for detailed project info."

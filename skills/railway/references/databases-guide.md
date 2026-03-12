@@ -9,7 +9,7 @@
 | PostgreSQL | `railway add --database postgres` | 5432 |
 | MySQL | `railway add --database mysql` | 3306 |
 | Redis | `railway add --database redis` | 6379 |
-| MongoDB | `railway add --database mongodb` | 27017 |
+| MongoDB | `railway add --database mongo` | 27017 |
 
 ### Community Templates
 
@@ -54,7 +54,7 @@ railway volume add
 In your application service, reference the database URL:
 
 ```bash
-railway variable set DATABASE_URL='${{ postgres.DATABASE_URL }}'
+railway variable set DATABASE_URL='${{postgres.DATABASE_URL}}'
 ```
 
 Or use individual components:
@@ -189,13 +189,11 @@ mutation { tcpProxyDelete(id: "proxy-id") }
 For PostgreSQL with many connections (serverless, high-traffic), add PgBouncer:
 
 ```bash
-# Deploy PgBouncer as a separate service
-railway add --repo pgbouncer/pgbouncer
-# Or use Docker image
-# Image: edoburu/pgbouncer:latest
+# Deploy PgBouncer as a separate service using Docker image
+# Create via dashboard or API: serviceCreate with source: { image: "edoburu/pgbouncer:latest" }
 
 # Configure
-railway variable set DATABASE_URL='${{ postgres.DATABASE_URL }}'
+railway variable set DATABASE_URL='${{postgres.DATABASE_URL}}'
 railway variable set POOL_MODE=transaction
 railway variable set MAX_CLIENT_CONN=200
 railway variable set DEFAULT_POOL_SIZE=20
@@ -211,5 +209,5 @@ Then point your app at PgBouncer instead of PostgreSQL directly.
 4. **Create manual backups before migrations** — easy rollback if something breaks
 5. **Monitor disk usage** — volumes have size limits, resize proactively
 6. **Use connection pooling** for PostgreSQL with >50 concurrent connections
-7. **Rotate credentials periodically** — use `pluginResetCredentials` mutation
+7. **Rotate credentials periodically** — manage at the database level (e.g., `ALTER USER` in PostgreSQL)
 8. **TCP proxy only when needed** — disable external access when not required

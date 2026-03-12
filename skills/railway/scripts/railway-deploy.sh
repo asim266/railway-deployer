@@ -17,13 +17,13 @@ info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; }
 
-# Parse arguments
+# Parse arguments into array for safe expansion
+DEPLOY_FLAGS=()
 DETACH=""
-SERVICE_FLAG=""
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --detach) DETACH="--detach"; shift ;;
-    --service) SERVICE_FLAG="-s $2"; shift 2 ;;
+    --detach) DETACH="true"; DEPLOY_FLAGS+=("--detach"); shift ;;
+    --service) DEPLOY_FLAGS+=("-s" "$2"); shift 2 ;;
     *) error "Unknown argument: $1"; exit 1 ;;
   esac
 done
@@ -102,8 +102,7 @@ echo ""
 info "=== Deploying ==="
 
 # Deploy
-# shellcheck disable=SC2086
-railway up $DETACH $SERVICE_FLAG
+railway up "${DEPLOY_FLAGS[@]}"
 
 if [[ -z "$DETACH" ]]; then
   info "Deployment complete."

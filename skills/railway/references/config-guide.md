@@ -24,9 +24,11 @@ drainingSeconds = 30                             # SIGTERM to SIGKILL wait time
 overlapSeconds = 10                              # Overlap between old/new deployment
 
 # Multi-region scaling
-[deploy.multiRegionConfig]
-us-west1 = { replicas = 2 }
-europe-west4 = { replicas = 1 }
+[deploy.multiRegionConfig."us-west2"]
+numReplicas = 2
+
+[deploy.multiRegionConfig."europe-west4-drams3a"]
+numReplicas = 1
 
 # Environment-specific overrides
 [environments.staging.build]

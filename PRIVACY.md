@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Railway Deployer Plugin**
-Last updated: March 10, 2025
+Last updated: March 10, 2026
 
 ## Data Collection
 
@@ -20,7 +20,7 @@ This plugin provides instructional guidance, code examples, shell scripts, and b
 **Important:** Some bundled scripts call external APIs when run by the user:
 
 - **`railway-api.py`** calls the **Railway GraphQL API** (`https://backboard.railway.com/graphql/v2`) to manage projects, services, deployments, and variables. Running this script transmits your Railway API token and project data to Railway's servers.
-- **`railway-status.sh`** calls the **Railway GraphQL API** when `RAILWAY_API_TOKEN` is set. If the token is not set, it falls back to the Railway CLI.
+- **`railway-status.sh`** calls the **Railway GraphQL API** when `RAILWAY_API_TOKEN` is set (makes multiple authenticated API requests to fetch user info and project list). If the token is not set, it falls back to the Railway CLI.
 - **`railway-deploy.sh`** uses the **Railway CLI** (`railway` command), which communicates with Railway's servers to deploy your code.
 
 Users are responsible for:

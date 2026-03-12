@@ -55,7 +55,8 @@ def gql(query, variables=None):
             result = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace")
-        print(f"API error ({e.code}): {body}")
+        # Truncate error body to avoid leaking sensitive info
+        print(f"API error ({e.code}): {body[:200]}")
         sys.exit(1)
 
     if "errors" in result:
@@ -166,15 +167,14 @@ def cmd_logs(args):
 
 def cmd_vars(args):
     variables = {"projectId": args.project_id, "environmentId": args.env_id}
-    service_param = ""
     if args.service:
         variables["serviceId"] = args.service
-        service_param = ", serviceId: $serviceId"
 
-    query = f"""
-        query($projectId: String!, $environmentId: String!{', $serviceId: String!' if args.service else ''}) {{
-            variables(projectId: $projectId, environmentId: $environmentId{service_param})
-        }}
+    # Static query with optional serviceId — avoids dynamic query construction
+    query = """
+        query($projectId: String!, $environmentId: String!, $serviceId: String) {
+            variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId)
+        }
     """
     data = gql(query, variables)
     vars_data = data.get("variables", {})
@@ -182,23 +182,28 @@ def cmd_vars(args):
         print("No variables found.")
         return
 
+    SENSITIVE = {"key", "token", "secret", "password", "pass", "auth", "credential", "url"}
     for key, value in sorted(vars_data.items()):
-        # Mask sensitive values
-        display = value if len(value) <= 8 else value[:4] + "..." + value[-4:]
+        k = key.lower()
+        if any(s in k for s in SENSITIVE):
+            display = "*" * min(len(value), 12)
+        else:
+            display = value
         print(f"  {key}={display}")
 
 
 def cmd_set_var(args):
     gql("""
-        mutation($input: VariableCollectionUpsertInput!) {
-            variableCollectionUpsert(input: $input)
+        mutation($input: VariableUpsertInput!) {
+            variableUpsert(input: $input)
         }
     """, {
         "input": {
             "projectId": args.project_id,
             "environmentId": args.env_id,
             "serviceId": args.service_id,
-            "variables": {args.key: args.value},
+            "name": args.key,
+            "value": args.value,
         }
     })
     print(f"Variable {args.key} set successfully.")

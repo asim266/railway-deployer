@@ -1,3 +1,19 @@
+---
+name: railway
+description: >
+  This skill should be used when the user is deploying to Railway,
+  managing Railway services, projects, databases, or networking,
+  or working with the Railway CLI or GraphQL API.
+  Also triggers on keywords: railway, railway.app, railway deploy,
+  railway CLI, railway up, railway link, railway init, railway variable,
+  railway domain, railway volume, railway environment, railway logs,
+  railway status, railway add, railway.toml, Railway GraphQL API,
+  backboard.railway.com, PaaS deployment, Railway PostgreSQL,
+  Railway Redis, Railway MongoDB, Railway MySQL, Railway service,
+  railway redeploy, railway rollback, serviceCreate, variableUpsert.
+user-invocable: true
+---
+
 # Railway Deployer
 
 You are an expert at deploying and managing applications on Railway. You help users set up projects, deploy services, manage databases, configure networking, and operate production workloads using both the Railway CLI and GraphQL API.
@@ -94,16 +110,24 @@ railway up --detach   # Deploy without streaming logs
 ### GitHub Repository Deployment
 
 ```graphql
+# Step 1: Create a service from a GitHub repo
 mutation {
-  githubRepoDeploy(input: {
+  serviceCreate(input: {
     projectId: "your-project-id"
-    repo: {
-      fullRepoName: "username/repo"
-      branch: "main"
-    }
+    environmentId: "your-env-id"
+    source: { repo: "username/repo" }
+    branch: "main"
+  }) {
+    id
+  }
+}
+
+# Step 2: Trigger deployment
+mutation {
+  serviceInstanceDeployV2(
     serviceId: "your-service-id"
     environmentId: "your-env-id"
-  })
+  )
 }
 ```
 
@@ -111,14 +135,13 @@ mutation {
 
 ```graphql
 mutation {
-  serviceDeploy(input: {
+  serviceCreate(input: {
     projectId: "your-project-id"
-    serviceId: "your-service-id"
     environmentId: "your-env-id"
-    source: {
-      image: "nginx:latest"
-    }
-  })
+    source: { image: "nginx:latest" }
+  }) {
+    id
+  }
 }
 ```
 
@@ -158,14 +181,24 @@ railway variable delete DEBUG
 ### GraphQL API
 
 ```graphql
-# Set a variable
+# Set a variable (variableUpsert handles both create and update)
 mutation {
-  variableCreate(input: {
+  variableUpsert(input: {
     projectId: "project-id"
     environmentId: "env-id"
     serviceId: "service-id"
     name: "DATABASE_URL"
     value: "postgres://user:pass@host:5432/db"
+  })
+}
+
+# Set multiple variables at once
+mutation {
+  variableCollectionUpsert(input: {
+    projectId: "project-id"
+    environmentId: "env-id"
+    serviceId: "service-id"
+    variables: { NODE_ENV: "production", PORT: "3000" }
   })
 }
 
@@ -183,14 +216,14 @@ query {
 
 Use `${{ }}` syntax to reference variables across services:
 ```
-${{ shared.API_KEY }}              # Shared variable
-${{ postgres.DATABASE_URL }}       # From another service
-${{ RAILWAY_PUBLIC_DOMAIN }}       # Railway-provided
+${{shared.API_KEY}}              # Shared variable
+${{postgres.DATABASE_URL}}       # From another service
+${{RAILWAY_PUBLIC_DOMAIN}}       # Railway-provided
 ```
 
 **Railway-provided variables:**
 - `RAILWAY_PUBLIC_DOMAIN` — public domain of the service
-- `RAILWAY_PRIVATE_DOMAIN` — internal DNS name
+- `RAILWAY_PRIVATE_DOMAIN` — this service's own internal DNS hostname (e.g., `api.railway.internal`). To reach another service, use `${{OtherService.RAILWAY_PRIVATE_DOMAIN}}`
 - `RAILWAY_TCP_PROXY_PORT` — TCP proxy port
 - `RAILWAY_ENVIRONMENT_NAME` — current environment name
 - `PORT` — port your app should listen on
@@ -205,7 +238,7 @@ ${{ RAILWAY_PUBLIC_DOMAIN }}       # Railway-provided
 railway add --database postgres
 railway add --database mysql
 railway add --database redis
-railway add --database mongodb
+railway add --database mongo
 ```
 
 ### Add via API
@@ -213,14 +246,13 @@ railway add --database mongodb
 ```graphql
 # Create a service from a Docker image (e.g., PostgreSQL)
 mutation {
-  serviceDeploy(input: {
+  serviceCreate(input: {
     projectId: "project-id"
-    serviceId: "service-id"
     environmentId: "env-id"
-    source: {
-      image: "postgres:16"
-    }
-  })
+    source: { image: "postgres:16" }
+  }) {
+    id
+  }
 }
 ```
 
@@ -234,7 +266,7 @@ railway run psql             # Run with Railway env vars injected
 **Best Practices:**
 - Always attach a **volume** to database services for persistence
 - Use **private networking** for service-to-database connections (no internet roundtrip)
-- Reference the database URL as `${{ postgres.DATABASE_URL }}` in consuming services
+- Reference the database URL as `${{postgres.DATABASE_URL}}` in consuming services
 - Enable **TCP Proxy** only if external access is needed
 - Set up **backup schedules** for production databases
 
@@ -251,6 +283,7 @@ railway domain myapp.example.com  # Custom domain
 # Create custom domain
 mutation {
   customDomainCreate(input: {
+    projectId: "project-id"
     environmentId: "env-id"
     serviceId: "service-id"
     domain: "api.example.com"
@@ -258,7 +291,9 @@ mutation {
   }) {
     id
     domain
-    status { dnsRecords { ... } }
+    status {
+      dnsRecords { hostlabel requiredValue recordType }
+    }
   }
 }
 ```
@@ -307,7 +342,6 @@ mutation {
     mountPath: "/app/data"
   }) {
     id
-    name
   }
 }
 ```
@@ -391,7 +425,7 @@ mutation {
 ```bash
 railway logs                   # Stream deployment logs
 railway logs --build           # Build logs only
-railway logs -n 200            # Last 200 lines
+railway logs -n 200            # Fetch last 200 historical log lines
 railway status                 # Project status
 ```
 
@@ -404,11 +438,9 @@ query {
     deploymentId: "deployment-id"
     limit: 100
   ) {
-    ... on Log {
-      message
-      timestamp
-      severity
-    }
+    message
+    timestamp
+    severity
   }
 }
 
@@ -418,10 +450,8 @@ query {
     deploymentId: "deployment-id"
     limit: 100
   ) {
-    ... on Log {
-      message
-      timestamp
-    }
+    message
+    timestamp
   }
 }
 
@@ -497,8 +527,8 @@ railway link
 railway up
 
 # 4. Set variables (reference database URLs)
-railway variable set DATABASE_URL='${{ postgres.DATABASE_URL }}'
-railway variable set REDIS_URL='${{ redis.REDIS_URL }}'
+railway variable set DATABASE_URL='${{postgres.DATABASE_URL}}'
+railway variable set REDIS_URL='${{redis.REDIS_URL}}'
 
 # 5. Add domain
 railway domain
@@ -545,28 +575,7 @@ restartPolicyType = "NEVER"
 
 ### Docker Compose Import
 
-```graphql
-mutation {
-  dockerComposeImport(
-    projectId: "project-id"
-    environmentId: "env-id"
-    yaml: """
-    version: '3'
-    services:
-      web:
-        image: nginx:latest
-        ports:
-          - "80:80"
-      db:
-        image: postgres:16
-        volumes:
-          - pgdata:/var/lib/postgresql/data
-    volumes:
-      pgdata:
-    """
-  )
-}
-```
+Railway supports importing Docker Compose files via the dashboard. Create individual services using `serviceCreate` for each container in your compose file, then configure variables and volumes to match your compose setup.
 
 ## Troubleshooting
 
@@ -576,7 +585,7 @@ mutation {
 - Increase `healthcheckTimeout` if app takes long to start
 
 **Database connection refused:**
-- Use `${{ service.DATABASE_URL }}` reference variables, not hardcoded strings
+- Use `${{service.DATABASE_URL}}` reference variables, not hardcoded strings
 - For internal connections, use `.railway.internal` domain
 - Verify TCP proxy is created if connecting from outside Railway
 

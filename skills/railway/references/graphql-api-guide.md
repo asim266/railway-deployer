@@ -146,7 +146,7 @@ query {
   domainStatus(id: "domain-id", projectId: "project-id") {
     status
     certificateStatus
-    dnsRecords { type hostlabel value }
+    dnsRecords { hostlabel requiredValue recordType }
   }
 }
 ```
@@ -157,21 +157,27 @@ query {
 # Deployment logs
 query {
   deploymentLogs(deploymentId: "dep-id", limit: 100) {
-    ... on Log { message timestamp severity }
+    message
+    timestamp
+    severity
   }
 }
 
 # Build logs
 query {
   buildLogs(deploymentId: "dep-id", limit: 100) {
-    ... on Log { message timestamp }
+    message
+    timestamp
   }
 }
 
 # HTTP logs
 query {
   httpLogs(deploymentId: "dep-id", limit: 50) {
-    ... on HttpLog { path method statusCode duration }
+    path
+    method
+    statusCode
+    duration
   }
 }
 
@@ -219,37 +225,56 @@ mutation {
   }
 }
 
-# Rename project
-mutation { projectRename(id: "project-id", input: { name: "new-name" }) { id name } }
+# Update project (name, description, etc.)
+mutation { projectUpdate(id: "project-id", input: { name: "new-name" }) { id name } }
 
 # Delete project
 mutation { projectDelete(id: "project-id") }
 ```
 
-### Deployments
+### Service Creation & Deployment
 
 ```graphql
-# Deploy a service
+# Create service from Docker image
 mutation {
-  serviceDeploy(input: {
+  serviceCreate(input: {
     projectId: "project-id"
-    serviceId: "service-id"
     environmentId: "env-id"
     source: { image: "nginx:latest" }
-  })
+  }) {
+    id
+  }
 }
 
-# Deploy GitHub repo
+# Create service from GitHub repo
 mutation {
-  githubRepoDeploy(input: {
+  serviceCreate(input: {
     projectId: "project-id"
+    environmentId: "env-id"
+    source: { repo: "user/repo" }
+    branch: "main"
+  }) {
+    id
+  }
+}
+
+# Trigger deployment on an existing service
+mutation {
+  serviceInstanceDeployV2(
     serviceId: "service-id"
     environmentId: "env-id"
-    repo: { fullRepoName: "user/repo", branch: "main" }
-  })
+  )
 }
 
-# Redeploy
+# Redeploy existing service
+mutation {
+  serviceInstanceRedeploy(
+    serviceId: "service-id"
+    environmentId: "env-id"
+  )
+}
+
+# Redeploy specific deployment
 mutation { deploymentRedeploy(id: "dep-id") { id status } }
 
 # Rollback
@@ -261,14 +286,11 @@ mutation { deploymentStop(id: "dep-id") }
 # Cancel (in-progress)
 mutation { deploymentCancel(id: "dep-id") }
 
-# Remove
+# Remove deployment record
 mutation { deploymentRemove(id: "dep-id") }
 
 # Restart
 mutation { deploymentRestart(id: "dep-id") }
-
-# Approve (for review-gated deployments)
-mutation { deploymentApprove(id: "dep-id") }
 ```
 
 ### Services
@@ -289,19 +311,19 @@ mutation {
   )
 }
 
-# Rename service
-mutation { serviceRename(id: "service-id", input: { name: "api" }) { id name } }
+# Update service (name, icon)
+mutation { serviceUpdate(id: "service-id", input: { name: "api" }) { id name } }
 
 # Delete service
-mutation { serviceRemove(id: "service-id") }
+mutation { serviceDelete(id: "service-id") }
 ```
 
 ### Variables
 
 ```graphql
-# Create variable
+# Create or update a single variable
 mutation {
-  variableCreate(input: {
+  variableUpsert(input: {
     projectId: "project-id"
     environmentId: "env-id"
     serviceId: "service-id"
@@ -310,14 +332,28 @@ mutation {
   })
 }
 
-# Update variable
+# Set multiple variables at once
 mutation {
-  variableUpdate(id: "var-id", input: { value: "new-value" })
+  variableCollectionUpsert(input: {
+    projectId: "project-id"
+    environmentId: "env-id"
+    serviceId: "service-id"
+    variables: { NODE_ENV: "production", PORT: "3000" }
+  })
 }
 
-# Delete variable
-mutation { variableDelete(id: "var-id") }
+# Delete variable (by name, not ID)
+mutation {
+  variableDelete(input: {
+    projectId: "project-id"
+    environmentId: "env-id"
+    serviceId: "service-id"
+    name: "API_KEY"
+  })
+}
 ```
+
+**Note:** `variableUpsert` supports `skipDeploys: true` to prevent auto-redeploy after variable changes.
 
 ### Environments
 
@@ -335,7 +371,7 @@ mutation { environmentRename(id: "env-id", input: { name: "staging-v2" }) { id }
 # Delete
 mutation { environmentDelete(id: "env-id") }
 
-# Deploy all triggers in environment
+# Deploy all triggers in environment (triggers redeploy of all services)
 mutation { environmentTriggersDeploy(input: { environmentId: "env-id" }) }
 ```
 
@@ -345,12 +381,17 @@ mutation { environmentTriggersDeploy(input: { environmentId: "env-id" }) }
 # Create custom domain
 mutation {
   customDomainCreate(input: {
+    projectId: "project-id"
     environmentId: "env-id"
     serviceId: "service-id"
     domain: "api.example.com"
     targetPort: 8080
   }) {
-    id domain
+    id
+    domain
+    status {
+      dnsRecords { hostlabel requiredValue recordType }
+    }
   }
 }
 
@@ -374,7 +415,7 @@ mutation {
     serviceId: "service-id"
     mountPath: "/app/data"
   }) {
-    id name
+    id
   }
 }
 
@@ -426,18 +467,6 @@ mutation {
   }) {
     id url
   }
-}
-```
-
-### Docker Compose Import
-
-```graphql
-mutation {
-  dockerComposeImport(
-    projectId: "project-id"
-    environmentId: "env-id"
-    yaml: "version: '3'\nservices:\n  web:\n    image: nginx\n"
-  )
 }
 ```
 
